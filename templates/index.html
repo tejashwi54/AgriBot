@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agri-Tutor AI</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f7f4;
+            color: #333;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        h1 { color: #2e7d32; text-align: center; }
+        .progress-container {
+            width: 100%; background-color: #e0e0e0; border-radius: 8px; margin-bottom: 20px;
+        }
+        .progress-bar {
+            height: 10px; background-color: #4caf50; border-radius: 8px; width: 0%; transition: width 0.3s ease;
+        }
+        .question-box {
+            background-color: #e8f5e9; padding: 15px; border-left: 5px solid #2e7d32; margin-bottom: 20px; font-weight: bold;
+        }
+        textarea {
+            width: 100%; height: 100px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-family: inherit; margin-bottom: 15px; box-sizing: border-box;
+        }
+        button {
+            background-color: #2e7d32; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 16px; transition: 0.2s;
+        }
+        button:hover { background-color: #1b5e20; }
+        button:disabled { background-color: #9e9e9e; cursor: not-allowed; }
+        .feedback-box {
+            background-color: #e3f2fd; padding: 15px; border-left: 5px solid #1565c0; margin-top: 20px; display: none;
+        }
+        .hidden { display: none; }
+        .spinner { font-style: italic; color: #666; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🌱 Agri-Tutor AI</h1>
+    <p style="text-align: center;">Welcome to your interactive farming assessment!</p>
+
+    <div id="start-section" style="text-align: center; margin-top: 30px;">
+        <button id="start-btn" onclick="startQuiz()">Start 5-Question Quiz</button>
+    </div>
+
+    <div id="quiz-section" class="hidden">
+        <div class="progress-container"><div id="progress-bar" class="progress-bar"></div></div>
+        <h3 id="question-counter">Question 1 of 5</h3>
+        
+        <div id="question-text" class="question-box">Loading question...</div>
+        
+        <textarea id="answer-input" placeholder="Type your answer here..."></textarea>
+        
+        <button id="submit-btn" onclick="submitAnswer()">Submit Answer</button>
+        <div id="loading-text" class="spinner hidden"></div>
+        
+        <div id="feedback-section" class="feedback-box">
+            <strong>Tutor Feedback:</strong>
+            <p id="feedback-text"></p>
+            <button id="next-btn" onclick="nextQuestion()" style="margin-top: 10px;">Next Question</button>
+        </div>
+    </div>
+    
+    <div id="end-section" class="hidden" style="text-align: center;">
+        <h2 style="color: #2e7d32;">🎉 You have completed all 5 questions!</h2>
+        <button onclick="location.reload()">Start Over</button>
+    </div>
+</div>
+
+<script>
+    let currentQuestionNum = 0;
+    let currentContext = "";
+    let currentQuestionText = "";
+
+    async function startQuiz() {
+        document.getElementById('start-section').classList.add('hidden');
+        document.getElementById('quiz-section').classList.remove('hidden');
+        fetchQuestion();
+    }
+
+    async function fetchQuestion() {
+        currentQuestionNum++;
+        if (currentQuestionNum > 5) {
+            document.getElementById('quiz-section').classList.add('hidden');
+            document.getElementById('end-section').classList.remove('hidden');
+            return;
+        }
+
+        // Update UI
+        document.getElementById('question-counter').innerText = `Question ${currentQuestionNum} of 5`;
+        document.getElementById('progress-bar').style.width = `${(currentQuestionNum / 5) * 100}%`;
+        document.getElementById('question-text').innerText = "The AI is generating a question...";
+        document.getElementById('answer-input').value = "";
+        document.getElementById('answer-input').disabled = true;
+        document.getElementById('submit-btn').classList.add('hidden');
+        document.getElementById('feedback-section').style.display = 'none';
+
+        // Call Python Backend
+        const response = await fetch('/api/generate');
+        const data = await response.json();
+        
+        // Store context and display question
+        currentContext = data.context;
+        currentQuestionText = data.question;
+        document.getElementById('question-text').innerText = currentQuestionText;
+        
+        // Re-enable input
+        document.getElementById('answer-input').disabled = false;
+        document.getElementById('submit-btn').classList.remove('hidden');
+    }
+
+    async function submitAnswer() {
+        const answer = document.getElementById('answer-input').value.trim();
+        if (!answer) { alert("Please type an answer!"); return; }
+
+        document.getElementById('submit-btn').classList.add('hidden');
+        document.getElementById('answer-input').disabled = true;
+        const loadingText = document.getElementById('loading-text');
+        loadingText.innerText = "The AI Tutor is evaluating your answer...";
+        loadingText.classList.remove('hidden');
+
+        // Call Python Backend
+        const response = await fetch('/api/evaluate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                question: currentQuestionText,
+                context: currentContext,
+                answer: answer
+            })
+        });
+        
+        const data = await response.json();
+        
+        // Show Feedback
+        loadingText.classList.add('hidden');
+        document.getElementById('feedback-text').innerText = data.feedback;
+        document.getElementById('feedback-section').style.display = 'block';
+        
+        if (currentQuestionNum === 5) {
+            document.getElementById('next-btn').innerText = "Finish Quiz";
+        }
+    }
+
+    function nextQuestion() {
+        fetchQuestion();
+    }
+</script>
+</body>
+</html>
